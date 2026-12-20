@@ -1,1 +1,14 @@
+__pycache__/
 *.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+dist/
+node_modules/
+web/dist/
+coverage/
+*.tsbuildinfo
+.DS_Store
