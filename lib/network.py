@@ -1,248 +1,151 @@
-import numpy as np 
+"""A single perceptron and a tiny two-layer network, written with numpy only.
+
+Both models are trained with full-batch gradient descent on the mean squared
+error (MSE). Inputs are rows of shape (n_samples, 2), targets (n_samples, 1).
+"""
+
 import time
 
-class Perceptron():
-    def __init__(self, activation = 'tanh', learning_rate = None, synapses = None):
-
-        if (synapses == None):
-            self.synapses = 2 * np.random.random((2, 1)) - 1
-        else: 
-            self.synapses = synapses
-
-        self.epoch = 0
-        self.training_time = 0
-
-        if learning_rate == None:
-            self.learning_rate = 0.1
-        else:
-            self.learning_rate = learning_rate
-
-        if activation == 'tanh':
-            self.activation = self.tanh
-            self.activation_prime = self.tanh_prime
-        elif activation == 'sigmoid':
-            self.activation = self.sigmoid
-            self.activation_prime = self.sigmoid_prime
+import numpy as np
 
 
-
-    def sigmoid(self, z):
-        return 1.0 / (1.0 + np.exp(-z))
-
-
-    def sigmoid_prime(self, z):
-        return z * (1.0 - z)
-
-    
-    def tanh(self, z):
-        return np.tanh(z)
-
-    
-    def tanh_prime(self, z):
-        return 1.0 - z**2
+# Each activation comes with its derivative written in terms of the
+# activation's OUTPUT a = f(z): that is what backprop has at hand.
+def sigmoid(z):
+    return 1.0 / (1.0 + np.exp(-z))
 
 
-    def reshape(self, inputs):
-        if (inputs[0].shape != self.synapses.shape):
-            dim = inputs.shape
-            self.synapses.resize(dim[0], dim[1])
-        print("Synapses vector reshaped to the inputs' size..")
-
-    
-    def predict(self, inputs):
-        inputs = inputs.astype(float)
-        outputs = self.activation(np.dot(inputs, self.synapses) + self.bias)
-        return outputs
-
-    
-    def train(self, t_inputs, t_outputs, epochs):
-        start_time = time.time()
-        if self.activation == self.tanh:
-            self.bias = 1
-        elif self.activation == self.sigmoid:
-            self.bias = 1
-
-        for iterations in range(epochs):
-
-            self.epoch = iterations
-
-            input_layer = t_inputs
-            outputs = self.activation(np.dot(input_layer, self.synapses) + self.bias)
-
-            error = t_outputs - outputs
-
-            adjustments = error * self.activation_prime(outputs) * self.learning_rate
-
-            self.bias += np.sum(adjustments)
-            self.synapses += np.dot(input_layer.T, adjustments) 
-
-        
-        self.training_time = time.time() - start_time
+def sigmoid_prime(a):
+    return a * (1.0 - a)
 
 
-# ------------------------------------------------------------------------------ #
-
-class NeuralNetwork():
-    def __init__(self, activation = 'tanh', learning_rate = None):
-
-        self.synapse_0 = 2 * np.random.random((2, 2)) - 1
-        self.synapse_1 = 2 * np.random.random((2, 1)) - 1
-        self.synapse_2 = 2 * np.random.random((1, 2)) - 1
-
-        self.epoch = 0
-        self.training_time = 0
-
-        if learning_rate == None:
-            self.learning_rate = 1
-        else:
-            self.learning_rate = learning_rate
-
-        if activation == 'tanh':
-            self.activation = self.tanh
-            self.activation_prime = self.tanh_prime
-        elif activation == 'sigmoid':
-            self.activation = self.sigmoid
-            self.activation_prime = self.sigmoid_prime
+def tanh(z):
+    return np.tanh(z)
 
 
-    def sigmoid(self, z):
-        return 1.0 / (1.0 + np.exp(-z))
+def tanh_prime(a):
+    return 1.0 - a**2
 
 
-    def sigmoid_prime(self, z):
-        return z * (1 - z)
+ACTIVATIONS = {
+    "sigmoid": (sigmoid, sigmoid_prime),
+    "tanh": (tanh, tanh_prime),
+}
 
-    
-    def tanh(self, z):
-        return (2.0 / (1 + np.exp(-2*z))) - 1
+# tanh has a gradient up to 4x steeper than sigmoid's, so it wants smaller steps.
+DEFAULT_LEARNING_RATE = {"sigmoid": 0.5, "tanh": 0.1}
 
-    
-    def tanh_prime(self, z):
-        return 1.0 - z**2
 
+def mse(predicted, target):
+    return float(np.mean((predicted - target) ** 2))
+
+
+def _activation(name):
+    try:
+        return ACTIVATIONS[name.lower()]
+    except KeyError:
+        raise ValueError(f"unknown activation {name!r}, expected one of {sorted(ACTIVATIONS)}") from None
+
+
+def _learning_rate(activation, learning_rate):
+    return DEFAULT_LEARNING_RATE[activation.lower()] if learning_rate is None else learning_rate
+
+
+def _as_batch(inputs):
+    """Accept one sample [a, b] or a batch [[a, b], ...]; always return a 2D float array."""
+    return np.atleast_2d(np.asarray(inputs, dtype=float))
+
+
+class Perceptron:
+    """One neuron: y = f(x . w + b). It can only draw a straight line."""
+
+    def __init__(self, activation="sigmoid", learning_rate=None, seed=None):
+        rng = np.random.default_rng(seed)
+        self.activation, self.activation_prime = _activation(activation)
+        self.learning_rate = _learning_rate(activation, learning_rate)
+        self.weights = rng.uniform(-1, 1, size=(2, 1))
+        self.bias = np.zeros((1, 1))
+        self.losses = []
+        self.training_time = 0.0
 
     def predict(self, inputs):
-        inputs = inputs.astype(float)
+        return self.activation(_as_batch(inputs) @ self.weights + self.bias)
 
-        layer0 = inputs
-
-        layer1 = self.activation(np.dot(layer0, self.synapse_0) + self.bias_1)
-        layer2 = self.activation(np.dot(layer1, self.synapse_1) + self.bias_2)
-        layer3 = self.activation(np.dot(layer2, self.synapse_2) + self.bias_3)
-
-        outputs = layer3
-        return outputs
-
-    
-    def evolved_predict(self, inputs):
-        inputs = inputs.astype(float)
-
-        layer0 = inputs
-
-        layer1 = self.activation(np.dot(layer0, self.synapse_0) + self.bias_ev1)
-        layer2 = self.activation(np.dot(layer1, self.synapse_1) + self.bias_ev2)
-        layer3 = self.activation(np.dot(layer2, self.synapse_2) + self.bias_ev3)
-
-        outputs = layer3
-        return outputs
-    
-    def train(self, t_inputs, t_outputs, epochs, debug = False):
-        start_time = time.time()
-
-        if self.activation == self.sigmoid:
-            self.bias_1 = self.bias_2 = self.bias_3 = 1
-        elif self.activation == self.tanh:
-            self.bias_1 = self.bias_2 = self.bias_3 = 1
-
-        for iterations in range(epochs):
-
-            self.epoch = iterations
-
-            # Forward Propagation
-            input_layer = t_inputs
-            layer0 = input_layer
-
-            layer1 = self.activation(np.dot(layer0, self.synapse_0) + self.bias_1)
-            layer2 = self.activation(np.dot(layer1, self.synapse_1) + self.bias_2)
-            layer3 = self.activation(np.dot(layer2, self.synapse_2) + self.bias_3)
-
-            # Back Propagation
-            layer3_error = t_outputs - layer3 / t_outputs.shape[0]
-            layer3_delta = layer3_error * self.activation_prime(layer3) * self.learning_rate
-            self.bias_3 -= np.sum(layer3_delta) 
-            
-            layer2_error = layer3_delta.dot(self.synapse_2.T)
-            layer2_delta = layer2_error * self.activation_prime(layer2) * self.learning_rate
-            self.bias_2 -= np.sum(layer2_delta) 
-
-            layer1_error = layer2_delta.dot(self.synapse_1.T)
-            layer1_delta = layer1_error * self.activation_prime(layer1) * self.learning_rate
-            self.bias_1 -= np.sum(layer1_delta)
-
-            self.synapse_2 -= layer2.T.dot(layer3_delta)
-            self.synapse_1 -= layer1.T.dot(layer2_delta)
-            self.synapse_0 -= layer0.T.dot(layer1_delta)
-        
-        self.training_time = time.time() - start_time
+    def train(self, inputs, targets, epochs):
+        start = time.perf_counter()
+        x = _as_batch(inputs)
+        n = x.shape[0]
+        for _ in range(epochs):
+            out = self.predict(x)
+            self.losses.append(mse(out, targets))
+            # dLoss/dz for MSE, averaged over the batch (the factor 2 is folded into the learning rate)
+            delta = (out - targets) * self.activation_prime(out) / n
+            self.weights -= self.learning_rate * (x.T @ delta)
+            self.bias -= self.learning_rate * delta.sum(axis=0, keepdims=True)
+        self.training_time = time.perf_counter() - start
+        return self.losses[-1] if self.losses else None
 
 
-    def evolved_train(self, t_inputs, t_outputs, precision_percentage):
-        start_time = time.time()
-        
-        if self.activation == self.sigmoid:
-            self.bias_ev1 = self.bias_ev2 = self.bias_ev3 = 1
-        elif self.activation == self.tanh:
-            self.bias_ev1 = self.bias_ev2 = self.bias_ev3 = -1
+class NeuralNetwork:
+    """2 inputs -> `hidden` neurons -> 1 output. The hidden layer is what lets it learn XOR.
 
-        delta = 0.0
-        stagnation_iter = 0
+    Two hidden neurons are enough in theory, but gradient descent then gets stuck
+    on XOR for some starting weights; four make it reliable (see docs/LEARNING.md).
+    """
 
-        error = 1 - (precision_percentage/100.0)
+    def __init__(self, activation="sigmoid", learning_rate=None, hidden=4, seed=None):
+        rng = np.random.default_rng(seed)
+        self.activation, self.activation_prime = _activation(activation)
+        self.learning_rate = _learning_rate(activation, learning_rate)
+        self.w1 = rng.uniform(-1, 1, size=(2, hidden))
+        self.b1 = np.zeros((1, hidden))
+        self.w2 = rng.uniform(-1, 1, size=(hidden, 1))
+        self.b2 = np.zeros((1, 1))
+        self.losses = []
+        self.training_time = 0.0
 
-        while(1):
+    def forward(self, inputs):
+        x = _as_batch(inputs)
+        hidden = self.activation(x @ self.w1 + self.b1)
+        out = self.activation(hidden @ self.w2 + self.b2)
+        return x, hidden, out
 
-            self.epoch += 1
+    def predict(self, inputs):
+        return self.forward(inputs)[2]
 
-            # Forward Propagation
-            input_layer = t_inputs
-            layer0 = input_layer
-            layer1 = self.activation(np.dot(layer0, self.synapse_0) + self.bias_ev1)
-            layer2 = self.activation(np.dot(layer1, self.synapse_1) + self.bias_ev2)
-            layer3 = self.activation(np.dot(layer2, self.synapse_2) + self.bias_ev3)
-            
+    def step(self, inputs, targets):
+        """One forward + backward pass and one gradient descent update. Returns the loss before the update."""
+        x, hidden, out = self.forward(inputs)
+        n = x.shape[0]
+        # Backpropagation: push the error back through the layers with the chain rule.
+        delta_out = (out - targets) * self.activation_prime(out) / n
+        delta_hidden = (delta_out @ self.w2.T) * self.activation_prime(hidden)
+        self.w2 -= self.learning_rate * (hidden.T @ delta_out)
+        self.b2 -= self.learning_rate * delta_out.sum(axis=0, keepdims=True)
+        self.w1 -= self.learning_rate * (x.T @ delta_hidden)
+        self.b1 -= self.learning_rate * delta_hidden.sum(axis=0, keepdims=True)
+        return mse(out, targets)
 
-            # Back Propagation
-            layer3_error = t_outputs - layer3
-            layer3_delta = layer3_error * self.activation_prime(layer3) * self.learning_rate
-            self.bias_ev3 += np.sum(layer3_delta)
-            
-            layer2_error = layer3_delta.dot(self.synapse_2.T)
-            layer2_delta = layer2_error * self.activation_prime(layer2) * self.learning_rate
-            self.bias_ev2 += np.sum(layer2_delta)
+    def train(self, inputs, targets, epochs):
+        start = time.perf_counter()
+        for _ in range(epochs):
+            self.losses.append(self.step(inputs, targets))
+        self.training_time = time.perf_counter() - start
+        return self.losses[-1] if self.losses else None
 
-            layer1_error = layer2_delta.dot(self.synapse_1.T)
-            layer1_delta = layer1_error * self.activation_prime(layer1) * self.learning_rate
-            self.bias_ev1 += np.sum(layer1_delta)
+    def train_until(self, inputs, targets, target_loss=1e-3, max_epochs=100_000):
+        """Train until the MSE drops below `target_loss`, or give up after `max_epochs`.
 
-            self.synapse_2 += layer2.T.dot(layer3_delta)
-            self.synapse_1 += layer1.T.dot(layer2_delta)
-            self.synapse_0 += layer0.T.dot(layer1_delta)
-
-            delta = layer3 - delta
-            if delta.all() == 0.0:
-                stagnation_iter += 1
-            else:
-                stagnation_iter = 0
-            
-            if stagnation_iter > 10000:
-                print("Neural Network's training hasn't changed the output for 10000 iterations..! Stop training.")
+        Returns True when the target was reached. A False usually means the run got
+        stuck in a local minimum: try another seed or more hidden neurons.
+        """
+        start = time.perf_counter()
+        reached = False
+        for _ in range(max_epochs):
+            loss = self.step(inputs, targets)
+            self.losses.append(loss)
+            if loss < target_loss:
+                reached = True
                 break
-
-            if (layer1_error.any() < error and layer2_error.any() < error and layer3_error.any() < error):
-                print("Training reached 97% accuracy and is complete.")
-                break
-
-            if self.epoch > 100000:
-                break
-        
-        self.training_time = time.time() - start_time
+        self.training_time = time.perf_counter() - start
+        return reached

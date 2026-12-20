@@ -1,40 +1,53 @@
-# Predicting Logic Gates Output
+# neural-network-logicgates
 
-Purpose of the project is to get a hand on Neural Networks through a basic task with trivial inputs/outputs
-It is merely to educate myself on various parts that I don't know about CS.
+A perceptron and a tiny neural network learning AND, OR, NAND, NOR and XOR, in plain numpy.
 
-## Setup
+[![CI](https://github.com/guilyx/neural-network-logicgates/actions/workflows/ci.yml/badge.svg)](https://github.com/guilyx/neural-network-logicgates/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-8b95f0?style=flat)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.10%E2%80%933.13-8b95f0?style=flat)](.github/workflows/ci.yml)
 
-To setup the project on your local machine:
+![Decision boundaries: the perceptron learns four gates and fails XOR; the network learns all five](docs/decision-boundaries.png)
 
-1. Click on `Fork`.
-2. Go to your fork and `clone` the project to your local machine.
-3. `git clone https://github.com/Guilyx/neural-network-logicgates.git`
-4. `pip3 install -r requirements.txt`
+## Learn from this project
 
-## Run
+[**docs/LEARNING.md**](docs/LEARNING.md): why one neuron can't learn XOR, what a hidden layer buys you, and how backpropagation works (and how to check it). 17 flashcards and 5 exercises.
 
-To run the project:
-1. Cd into the root of the project `cd path/neural-network-logicgates`
-2. Run the main script with necessary args : `python src/main.py gate=or mode 'network'`
+## Quick start
 
-Accepted values for the gate argument are : or, OR, and, AND, nor, NOR, nand, NAND, xor, XOR
-Accepted modes are : network, perceptron
+```bash
+pip install -r requirements.txt
+python src/main.py gate=xor mode=network seed=0
+python src/main.py gate=xor mode=perceptron   # watch it fail
+```
 
-## Contribute
+Options: `gate=and|or|nand|nor|xor`, `mode=network|perceptron`, `activation=sigmoid|tanh`, `epochs=10000`, `lr=…`, `seed=0`, `in1=1 in2=0`.
 
-To contribute to the project:
+```
+XOR with a network (sigmoid), 10000 epochs
+trained in 0.23s, final MSE 0.0011
 
-1. Choose any open issue from [here](https://github.com/Guilyx/neural-network-logicgates/issues). 
-2. Comment on the issue: `Can I work on this?` and get assigned.
-3. Make changes to your fork and send a PR.
+  0 0 -> 0.028  (want 0)  ok
+  0 1 -> 0.970  (want 1)  ok
+  1 0 -> 0.962  (want 1)  ok
+  1 1 -> 0.036  (want 0)  ok
+```
 
-To create a PR:
+## What's inside
 
-Follow the given link to make a successful and valid PR: https://help.github.com/articles/creating-a-pull-request/
+- `lib/network.py`: `Perceptron` (one neuron) and `NeuralNetwork` (2 → 4 → 1), trained by gradient descent on mean squared error.
+- `lib/gate_predictions.py`: the truth tables and `LogicGate`, which trains a model on one gate.
+- `scripts/plot_boundaries.py`: draws the picture above (`pip install matplotlib`).
 
-To send a PR, follow these rules carefully,**otherwise your PR will be closed**:
+## Develop
 
-1. Make PR title in this format: `Fixes #IssueNo : Name of Issue`
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+ruff check . && ruff format --check .
+pytest -q
+```
 
-For any doubts related to the issues, i.e., to understand the issue better etc, comment down your queries on the respective issue.
+The tests check that the network learns every gate, that the perceptron learns the four linear ones and can never get XOR right, and that backprop matches a numerical gradient.
+
+## License
+
+MIT

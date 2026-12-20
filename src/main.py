@@ -1,67 +1,53 @@
-'''
-@author : Erwin Lejeune <erwin.lejeune15@gmail.com>
-@date : 21/01/2020
-@brief : convolutional neural network predicting the results 
-of inputs depending on the gate used
+"""Train a perceptron or a small neural network on a logic gate and print its truth table.
 
-@args : gate=and/or/xor/nand/not in1=0 in2=1
-'''
+Usage:
+    python src/main.py gate=xor mode=network [activation=sigmoid|tanh] [epochs=10000] [lr=0.5]
+                          [seed=0] [in1=1 in2=0]
+"""
 
-import numpy as np
 import sys
 from os import path
-sys.path.append( path.dirname( path.dirname( path.abspath(__file__) ) ) )
 
-from lib.network import Perceptron
-from lib.network import NeuralNetwork
-from lib.gate_predictions import LogicGate
+sys.path.append(path.dirname(path.dirname(path.abspath(__file__))))
 
-def main():
-    ##### Getting args ######
-    args = dict([arg.split('=') for arg in sys.argv[1:]])
+from lib.gate_predictions import LogicGate  # noqa: E402
 
-    gate = args['gate']
-    in1 = args['in1']
-    in2 = args['in2']
-    mode = args['mode']
 
-    if mode == 'perceptron':
-        epoch = 10000
-    elif mode == 'network':
-        epoch = 1000000
-        
-    learning_rate = 0.05
+def parse_args(argv):
+    args = {}
+    for arg in argv:
+        if "=" not in arg:
+            raise SystemExit(f"bad argument {arg!r}: use key=value, e.g. gate=xor mode=network")
+        key, value = arg.split("=", 1)
+        args[key.lower()] = value
+    return args
 
-    ##### Start Training #####
-    gate_ = LogicGate(gate, in1, in2)
-    pr_output = gate_.predict_output(epoch, learning_rate, mode)
 
-    print(pr_output)
+def main(argv=None):
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+    gate = args.get("gate", "xor")
+    mode = args.get("mode", "network")
+    activation = args.get("activation", "sigmoid")
+    epochs = int(args.get("epochs", 10_000))
+    seed = int(args["seed"]) if "seed" in args else None
 
-def gate_outputs(activation):
-    args = dict([arg.split('=') for arg in sys.argv[1:]])
-    gate = args['gate']
-    mode = args['mode']
+    try:
+        model = LogicGate(gate, activation, mode, learning_rate=float(args["lr"]) if "lr" in args else None, seed=seed)
+    except ValueError as err:
+        raise SystemExit(str(err)) from None
 
-    learning_rate = .1
-    evolved = True
+    print(f"{gate.upper()} with a {mode} ({activation}), {epochs} epochs")
+    loss = model.train(epochs)
+    print(f"trained in {model.model.training_time:.2f}s, final MSE {loss:.4f}\n")
+    for a, b, expected, predicted in model.results():
+        mark = "ok" if (predicted >= 0.5) == bool(expected) else "WRONG"
+        print(f"  {a} {b} -> {predicted:.3f}  (want {expected})  {mark}")
+    print(f"\naccuracy {model.accuracy():.0%}")
 
-    gate_ = LogicGate(gate, activation)
-
-    if mode == 'perceptron':
-        epoch = 100000
-        gate_.train(epoch, learning_rate, mode)
-    elif mode == 'network':
-        epoch = 100000
-        if evolved:
-            accuracy = 95
-            gate_.evolved_train(accuracy, learning_rate)
-            pr_outputs = gate_.evolved_training_results()
-        else:
-            gate_.train(epoch, learning_rate, mode)
-            pr_outputs = gate_.training_results()
+    if "in1" in args and "in2" in args:
+        a, b = int(args["in1"]), int(args["in2"])
+        print(f"\n{a} {gate.upper()} {b} -> {round(model.predict(a, b))}")
 
 
 if __name__ == "__main__":
-    gate_outputs('sigmoid')
-    gate_outputs('tanh')
+    main()
